@@ -1,4 +1,4 @@
-# Disk Space Over Time v1.03. Build with: docker build -t jason4bury/disk-space-over-time:1.03 .
+# Disk Space Over Time v1.04. Build with: docker build -t jason4bury/disk-space-over-time:1.04 .
 # Node.js is pinned to an exact version so every build is the same; bump it here on purpose.
 ARG NODE_IMAGE=node:24.24.0-bookworm-slim
 
@@ -13,7 +13,7 @@ RUN npm ci --omit=dev --omit=optional
 FROM ${NODE_IMAGE}
 LABEL org.opencontainers.image.title="Disk Space Over Time" \
       org.opencontainers.image.description="Records the free space on your NAS or PC drives every day and charts it, so you can see when a drive is filling up" \
-      org.opencontainers.image.version="1.03" \
+      org.opencontainers.image.version="1.04" \
       org.opencontainers.image.source="https://github.com/jason4bury/Disk-Space-Over-Time" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.authors="Jason Rhodes"
