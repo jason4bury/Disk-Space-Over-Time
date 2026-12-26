@@ -6,6 +6,13 @@ v<major>.<minor> (two-digit minor) to match the Git tags and Docker image tags.
 
 ## [Unreleased]
 
+## [1.01] - 2026-12-26
+
+### Changed
+- Time limits on look-ups: a NAS or computer that doesn't answer over SSH within 15 seconds now
+  says so in plain words ("didn't answer within 15 seconds. Check that it's on..."), and the page
+  stops waiting for the app after 30 seconds instead of waiting for ever.
+
 ## [1.00] - 2026-11-24
 
 ### Added

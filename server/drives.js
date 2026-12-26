@@ -11,6 +11,7 @@ const store = require('./store');
 
 const ROOT = path.resolve(process.env.DRIVES_ROOT || '/drives');
 const TIMEOUT_MS = 15000;
+const noAnswer = (host) => `${host} didn't answer within 15 seconds. Check that it's on and SSH is turned on, then try again.`;
 const DF = 'df -P -k';
 
 // The same address always gives the same id, so renaming a drive keeps its history, and adding
@@ -99,7 +100,10 @@ function dfOver(ssh) {
     const c = new Client();
     let done = false;
     const finish = (err, value) => { if (done) return; done = true; clearTimeout(timer); c.end(); if (err) reject(err); else resolve(value); };
-    const timer = setTimeout(() => finish(new Error(`${ssh.host} didn't answer within 15 seconds`)), TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      console.warn(`SSH to ${ssh.username}@${ssh.host}:${ssh.port}: no answer within ${TIMEOUT_MS / 1000} seconds, stopped waiting`);
+      finish(new Error(noAnswer(ssh.host)));
+    }, TIMEOUT_MS);
     const pin = (process.env.SSH_FINGERPRINTS || '').split(/[,;\s]+/).filter(Boolean);
     let seen = '';
     c.on('ready', () => c.exec(DF, (err, stream) => {

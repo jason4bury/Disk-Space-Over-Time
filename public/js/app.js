@@ -310,9 +310,13 @@
     return times[times.length - 1] || null;
   }
 
+  // Calls to the app give up after 30 seconds (a reading of a NAS that doesn't answer stops at 15).
+  const WAIT_MS = 30000;
+  const NO_ANSWER = "The app didn't answer within 30 seconds. Check that its container is running, then try again.";
+
   async function refresh() {
     try {
-      const res = await fetch('/api/drives', { cache: 'no-store' });
+      const res = await fetch('/api/drives', { cache: 'no-store', signal: AbortSignal.timeout(WAIT_MS) });
       if (res.status === 401) { window.location.href = '/login'; return; }
       if (!res.ok) throw new Error(`The server answered ${res.status}`);
       data = await res.json();
@@ -320,7 +324,8 @@
       // While a reading is being made, look again shortly.
       if (data.recording) setTimeout(refresh, 3000);
     } catch (e) {
-      $('summary').replaceChildren(el('p', { class: 'bad', role: 'alert', text: `Can't reach the app: ${e.message}` }));
+      const text = e.name === 'TimeoutError' ? NO_ANSWER : `Can't reach the app: ${e.message}`;
+      $('summary').replaceChildren(el('p', { class: 'bad', role: 'alert', text }));
     }
   }
 
@@ -329,9 +334,9 @@
     b.disabled = true;
     if ($('lastRecorded')) $('lastRecorded').textContent = 'Reading...';
     try {
-      const res = await fetch('/api/record', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const res = await fetch('/api/record', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(WAIT_MS) });
       if (res.status === 401) { window.location.href = '/login'; return; }
-    } finally { b.disabled = false; await refresh(); }
+    } catch { /* refresh() below shows what's wrong */ } finally { b.disabled = false; await refresh(); }
   });
   document.querySelectorAll('#range button').forEach((b) => b.addEventListener('click', () => {
     range = Number(b.dataset.days);
@@ -350,13 +355,13 @@
   $('helpBtn').addEventListener('click', () => $('help').showModal());
   $('aboutBtn').addEventListener('click', () => $('about').showModal());
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
-  $('signOut').addEventListener('click', async () => { await fetch('/api/logout', { method: 'POST' }); window.location.href = '/login'; });
+  $('signOut').addEventListener('click', async () => { await fetch('/api/logout', { method: 'POST', signal: AbortSignal.timeout(WAIT_MS) }).catch(() => {}); window.location.href = '/login'; });
 
   let resizeTimer = null;
   window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (data) draw(); }, 150); });
   document.addEventListener('scroll', () => { $('tip').hidden = true; }, { passive: true });
 
-  window.dsot = { el, bytes, refresh };
+  window.dsot = { el, bytes, refresh, WAIT_MS, NO_ANSWER };
   refresh();
   setInterval(refresh, 5 * 60 * 1000);
 })();

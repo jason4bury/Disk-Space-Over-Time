@@ -5,7 +5,10 @@
   let current = { drives: [], key: null, df: 'df -P -k' };
 
   async function call(method, url, body) {
-    const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    let res;
+    try {
+      res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(window.dsot.WAIT_MS) });
+    } catch (e) { throw e.name === 'TimeoutError' ? new Error(window.dsot.NO_ANSWER) : e; }
     if (res.status === 401) { window.location.href = '/login'; throw new Error('Not signed in'); }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `The server answered ${res.status}`);

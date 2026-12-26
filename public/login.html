@@ -31,12 +31,13 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: document.getElementById('username').value, password: document.getElementById('password').value }),
+        signal: AbortSignal.timeout(30000),
       });
       if (res.ok) { window.location.href = '/'; return; }
       const data = await res.json().catch(() => ({}));
       errorEl.textContent = data.error || 'Sign in failed.';
-    } catch {
-      errorEl.textContent = 'Could not reach the server.';
+    } catch (err) {
+      errorEl.textContent = err.name === 'TimeoutError' ? "The app didn't answer within 30 seconds. Check that its container is running, then try again." : 'Could not reach the server.';
     }
   });
 </script>
