@@ -6,6 +6,16 @@ v<major>.<minor> (two-digit minor) to match the Git tags and Docker image tags.
 
 ## [Unreleased]
 
+## [1.03] - 2026-12-26
+
+### Fixed
+- A drive folder or network share that has stopped answering can no longer hold up a reading or
+  the page. Each drive now gets 15 seconds; if it hasn't answered by then it is left out of that
+  reading, the page says "<drive> didn't answer in 15 seconds, so it was skipped this time", and the
+  app's log gets one line about it. It is tried again at the next try, as a sleeping NAS is.
+- The folder list in Settings checks all the folders at once, so one that doesn't answer holds the
+  list up for 15 seconds at most.
+
 ## [1.02] - 2026-12-26
 
 ### Changed

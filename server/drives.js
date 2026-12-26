@@ -59,9 +59,52 @@ function parseDrives(text) {
 }
 
 // --- Folders the app can see ---
-async function readFolder(dir) {
+// statfs on a network share that has stopped answering can wait for ever, and in this process it
+// would hold one of Node's few worker threads while it waits. So each folder is read by a small
+// separate Node process, which is given up on (and killed) after 15 seconds. A folder whose last
+// check is still stuck isn't checked again until that one ends, so stuck checks can't pile up.
+// DSOT_TEST_HANG (tests only): a folder path whose check never answers.
+const { spawn } = require('child_process');
+const STATFS_CHILD = `
+const dir = process.argv[1];
+if (process.env.DSOT_TEST_HANG && process.env.DSOT_TEST_HANG === dir) setInterval(() => {}, 1 << 30);
+else require('fs').promises.statfs(dir).then(
+  (s) => process.stdout.write(JSON.stringify({ blocks: s.blocks, bfree: s.bfree, bavail: s.bavail, bsize: s.bsize })),
+  (e) => process.stdout.write(JSON.stringify({ code: e.code, message: e.message })));
+`;
+const stuck = new Map();
+class NoAnswer extends Error {}
+
+function statfsLimited(dir) {
+  if (stuck.has(dir)) return Promise.reject(new NoAnswer(`${dir} is still not answering`));
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['-e', STATFS_CHILD, dir], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    let out = '';
+    let done = false;
+    const finish = (err, value) => { if (done) return; done = true; clearTimeout(timer); if (err) reject(err); else resolve(value); };
+    const timer = setTimeout(() => {
+      console.warn(`Reading ${dir}: no answer within ${TIMEOUT_MS / 1000} seconds, skipped this time`);
+      stuck.set(dir, child);
+      child.kill('SIGKILL');
+      finish(new NoAnswer(`${dir} didn't answer`));
+    }, TIMEOUT_MS);
+    child.stdout.on('data', (d) => { out += d; });
+    child.on('error', (e) => finish(new Error(`Can't read ${dir} (${e.code || e.message})`)));
+    child.on('close', () => {
+      stuck.delete(dir);
+      let r;
+      try { r = JSON.parse(out); } catch { return finish(new Error(`Can't read ${dir} (no answer from the check)`)); }
+      if (r.message) { const e = new Error(r.message); e.code = r.code; return finish(e); }
+      finish(null, r);
+    });
+  });
+}
+
+// name is how the drive is shown on the page, for the time-out message.
+async function readFolder(dir, name) {
   let s;
-  try { s = await fs.promises.statfs(dir); } catch (e) {
+  try { s = await statfsLimited(dir); } catch (e) {
+    if (e instanceof NoAnswer) throw new Error(`${name || dir} didn't answer in 15 seconds, so it was skipped this time`);
     if (e.code === 'ENOENT') throw new Error(`The folder ${dir} isn't there (is the drive mounted in docker-compose.yml?)`);
     throw new Error(`Can't read ${dir} (${e.code || e.message})`);
   }
@@ -75,10 +118,10 @@ async function listFolders() {
   let entries = [];
   try { entries = await fs.promises.readdir(ROOT, { withFileTypes: true }); } catch { /* nothing mounted */ }
   const dirs = entries.filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => path.join(ROOT, e.name).split(path.sep).join('/'));
-  const out = [];
-  for (const dir of dirs.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))) {
-    try { out.push({ path: dir, name: path.basename(dir), ...(await readFolder(dir)) }); } catch (e) { out.push({ path: dir, name: path.basename(dir), error: e.message }); }
-  }
+  // All at once, so a folder that doesn't answer holds the list up for 15 seconds at most.
+  const out = await Promise.all(dirs.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).map(async (dir) => {
+    try { return { path: dir, name: path.basename(dir), ...(await readFolder(dir, path.basename(dir))) }; } catch (e) { return { path: dir, name: path.basename(dir), error: e.message }; }
+  }));
   return { root: ROOT.split(path.sep).join('/'), folders: out };
 }
 
@@ -186,7 +229,7 @@ async function readAll(drives) {
         out[d.id] = f ? { ok: true, size: f.size, used: f.used, free: f.free } : { ok: false, error: `${d.ssh.mount} isn't mounted on ${d.ssh.host}` };
       } catch (e) { out[d.id] = { ok: false, error: e.message }; }
     } else {
-      try { out[d.id] = { ok: true, ...(await readFolder(d.url)) }; } catch (e) { out[d.id] = { ok: false, error: e.message }; }
+      try { out[d.id] = { ok: true, ...(await readFolder(d.url, d.name)) }; } catch (e) { out[d.id] = { ok: false, error: e.message }; }
     }
   }));
   return out;
