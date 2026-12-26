@@ -6,9 +6,9 @@
 
 Records the free space on your NAS or PC drives every day and charts it, so you can see when a drive is filling up, run in Docker.
 
-![Version](https://img.shields.io/badge/version-v1.01-blue)
+![Version](https://img.shields.io/badge/version-v1.02-blue)
 ![Platform](https://img.shields.io/badge/platform-Docker-2496ED?logo=docker&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
 ![Licence](https://img.shields.io/badge/licence-MIT-green)
 ![Last commit](https://img.shields.io/github/last-commit/jason4bury/Disk-Space-Over-Time)
 
@@ -38,7 +38,7 @@ Disk Space Over Time runs on your NAS or your PC, reads how big each of your dri
 
 - Docker with Docker Compose v2 (Docker Desktop on Windows, or Docker Engine on Linux or a NAS)
 - For drives on other machines: SSH turned on there (see [Reading a NAS over SSH](#reading-a-nas-over-ssh))
-- To run without Docker: Node.js 22.12 or later
+- To run without Docker: Node.js 24 or later
 
 ## 📦 Installation
 
@@ -92,6 +92,7 @@ You choose which drives to check in **Settings**: drives on other machines over 
 | `SOON_DAYS` | | A drive is *Filling up* when it will be full within this many days (default 90) |
 | `DRIVES` | | The drives to start with, until any are saved in Settings: comma-separated `Name=/drives/folder` or `Name=ssh://user@address:port/mount`. Blank starts with every drive mounted under `/drives` |
 | `SSH_FINGERPRINTS` | | Only trust machines whose SSH host key has one of these fingerprints |
+| `PUID`, `PGID` | | The user and group the app runs as in the container (default 1000, the image's `node` user), such as `1026` and `100` for a Synology user. The app makes its data folder belong to them when it starts; if they can't write to it, it runs as root and its log says so |
 
 The app refuses to start if the sign-in settings are missing or still the example values, and says which one in `docker compose logs disk-space-over-time`.
 
@@ -118,7 +119,7 @@ A straight line is fitted through the space used over the last `TREND_DAYS` days
 
 ### Running without Docker
 
-Install Node.js 22.12+, run `npm ci --omit=dev --omit=optional`, set the settings in `.env` and start it with `npm start`. Give the drives with `DRIVES`, such as `DRIVES=C=C:/, D=D:/`. Readings and settings are kept in `./data` unless `DATA_DIR` is set, and it listens on port 3060 unless `PORT` is set.
+Install Node.js 24+, run `npm ci --omit=dev --omit=optional`, set the settings in `.env` and start it with `npm start`. Give the drives with `DRIVES`, such as `DRIVES=C=C:/, D=D:/`. Readings and settings are kept in `./data` unless `DATA_DIR` is set, and it listens on port 3060 unless `PORT` is set.
 
 ### Project layout
 
